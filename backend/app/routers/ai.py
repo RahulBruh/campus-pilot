@@ -5,7 +5,7 @@ from fastapi import APIRouter, Query, Response, status
 from sqlalchemy import select
 
 from app.ai.llm_client import LLMError
-from app.deps import DB, CurrentUser
+from app.deps import DB, AIQuota, CurrentUser
 from app.errors import bad_request, service_unavailable
 from app.models import ChatMessage, ChatSession
 from app.schemas.ai import (
@@ -58,7 +58,7 @@ def delete_session(session_id: uuid.UUID, db: DB, user: CurrentUser) -> Response
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/chat", response_model=ChatResponse)
+@router.post("/chat", response_model=ChatResponse, dependencies=[AIQuota])
 def chat(body: ChatRequest, db: DB, user: CurrentUser) -> ChatResponse:
     if body.session_id:
         session = access.get_chat_session(db, user, body.session_id)
@@ -98,7 +98,7 @@ def search(
     return [SearchHit(**c.to_dict()) for c in retrieval.search(db, user, q, course_id=course_id, k=k)]
 
 
-@router.post("/parse-syllabus", response_model=SyllabusProposal)
+@router.post("/parse-syllabus", response_model=SyllabusProposal, dependencies=[AIQuota])
 def parse_syllabus(body: SyllabusParseRequest, db: DB, user: CurrentUser) -> SyllabusProposal:
     doc = access.get_document(db, user, body.document_id)
     if doc.processing_status != "completed" or not doc.extracted_text:
@@ -124,7 +124,7 @@ def _check_generate(db, user, body: GenerateRequest):
     return course
 
 
-@router.post("/generate-quiz", response_model=QuizOut, status_code=status.HTTP_201_CREATED)
+@router.post("/generate-quiz", response_model=QuizOut, status_code=status.HTTP_201_CREATED, dependencies=[AIQuota])
 def generate_quiz(body: GenerateRequest, db: DB, user: CurrentUser):
     course = _check_generate(db, user, body)
     try:
@@ -136,7 +136,7 @@ def generate_quiz(body: GenerateRequest, db: DB, user: CurrentUser):
         raise service_unavailable(str(e)) from e
 
 
-@router.post("/generate-flashcards", response_model=DeckOut, status_code=status.HTTP_201_CREATED)
+@router.post("/generate-flashcards", response_model=DeckOut, status_code=status.HTTP_201_CREATED, dependencies=[AIQuota])
 def generate_flashcards(body: GenerateRequest, db: DB, user: CurrentUser) -> DeckOut:
     course = _check_generate(db, user, body)
     try:

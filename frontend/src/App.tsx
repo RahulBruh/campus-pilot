@@ -21,6 +21,7 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/register" element={<AuthPage mode="register" />} />
+        <Route path="/demo" element={<AuthPage mode="demo" />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     )

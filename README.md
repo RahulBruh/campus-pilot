@@ -28,6 +28,17 @@ API docs: http://localhost:8000/docs
 Without `ANTHROPIC_API_KEY`, everything except chat, syllabus parsing, and quiz/flashcard generation works.
 Uploads, indexing, and semantic search use the local embedding model and need no key.
 
+## Hosted demo
+
+The public demo runs on Vercel as two services (`vercel.json`): the Vite build, and the API as a container
+(`backend/Dockerfile.vercel`) behind `/api`, with Neon Postgres + pgvector. The container is stateless, so it sets
+`STORAGE_BACKEND=db` (uploads stored in Postgres) and `INGEST_INLINE=true` (documents indexed inside the request).
+
+- `POST /auth/demo` (enabled by `DEMO_ENABLED=true`) creates a private sandbox account filled with the seed data.
+  Sandbox accounts are deleted after `DEMO_ACCOUNT_TTL_HOURS` (24). `/demo` in the frontend starts one directly.
+- AI requests are capped: `DEMO_AI_CALLS_PER_USER` (15) per sandbox and `AI_CALLS_PER_DAY` (300) across all users.
+- Migrations run from a workstation: `docker compose run --rm -e DATABASE_URL=<neon url> api alembic upgrade head`.
+
 ## Tests
 
 ```bash

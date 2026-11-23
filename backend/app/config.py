@@ -14,11 +14,24 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60 * 24
 
     cors_origins: str = "http://localhost:5173"
+    # Public prefix the API is served under when a proxy strips it (e.g. "/api" on Vercel), for /docs links.
+    root_path: str = ""
     storage_dir: str = "storage"
+    # "disk" keeps uploads under storage_dir; "db" keeps them in Postgres (for stateless hosts).
+    storage_backend: str = "disk"
+    # Process uploads inside the request instead of a background task (stateless hosts).
+    ingest_inline: bool = False
     max_upload_bytes: int = 20 * 1024 * 1024
 
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-opus-5-5"
+
+    # Public demo: POST /auth/demo creates a seeded sandbox account. AI calls are capped.
+    demo_enabled: bool = False
+    demo_account_ttl_hours: int = 24
+    demo_accounts_per_day: int = 300
+    demo_ai_calls_per_user: int = 15
+    ai_calls_per_day: int = 0  # all users, rolling 24h; 0 = unlimited
 
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dim: int = 384

@@ -113,7 +113,7 @@ export default function Layout() {
             {!collapsed && (
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{user?.name}</div>
-                <div className="truncate text-xs text-muted">{user?.email}</div>
+                <div className="truncate text-xs text-muted">{user?.is_demo ? "Demo account · deleted after 24h" : user?.email}</div>
               </div>
             )}
             {!collapsed && (

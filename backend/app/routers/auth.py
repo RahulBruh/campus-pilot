@@ -37,6 +37,15 @@ def login(body: LoginRequest, db: DB) -> TokenResponse:
     return TokenResponse(access_token=create_access_token(user.id), user=UserOut.model_validate(user))
 
 
+@router.post("/demo", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def demo(db: DB) -> TokenResponse:
+    """Create a throwaway account filled with sample data (only when DEMO_ENABLED)."""
+    from app.services.demo import create_demo_user
+
+    user = create_demo_user(db)
+    return TokenResponse(access_token=create_access_token(user.id), user=UserOut.model_validate(user))
+
+
 @router.get("/me", response_model=UserOut)
 def me(user: CurrentUser) -> User:
     return user

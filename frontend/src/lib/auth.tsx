@@ -8,6 +8,7 @@ interface AuthState {
   loading: boolean
   login: (email: string, password: string) => Promise<void>
   register: (name: string, email: string, password: string) => Promise<void>
+  startDemo: () => Promise<void>
   logout: () => void
 }
 
@@ -50,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     login: async (email, password) => accept(await post<TokenResponse>('/auth/login', { email, password })),
     register: async (name, email, password) =>
       accept(await post<TokenResponse>('/auth/register', { name, email, password })),
+    startDemo: async () => accept(await post<TokenResponse>('/auth/demo')),
   }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -12,6 +12,7 @@ app = FastAPI(
     title="CampusPilot API",
     version="0.1.0",
     description="College productivity + AI study assistant backend.",
+    root_path=get_settings().root_path,
 )
 
 app.add_middleware(

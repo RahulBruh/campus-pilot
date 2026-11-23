@@ -2,12 +2,12 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, Response, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response as RawResponse
 from sqlalchemy import func, select
 
 from app.config import get_settings
 from app.deps import DB, CurrentUser
-from app.errors import bad_request
+from app.errors import bad_request, not_found
 from app.models import DOC_TYPES, Document, DocumentChunk
 from app.schemas.ai import DocumentDetail, DocumentOut, DocumentStatus
 from app.services import access
@@ -61,7 +61,11 @@ async def upload_document(
     db.add(doc)
     db.commit()
     db.refresh(doc)
-    background.add_task(doc_service.process_document_job, doc.id)
+    if get_settings().ingest_inline:
+        doc_service.ingest(db, doc)
+        db.refresh(doc)
+    else:
+        background.add_task(doc_service.process_document_job, doc.id)
     return doc
 
 
@@ -109,9 +113,20 @@ def document_status(document_id: uuid.UUID, db: DB, user: CurrentUser) -> Docume
     return DocumentStatus(id=d.id, processing_status=d.processing_status, error_message=d.error_message)
 
 
-@router.get("/documents/{document_id}/file")
-def download_document(document_id: uuid.UUID, db: DB, user: CurrentUser) -> FileResponse:
+@router.get("/documents/{document_id}/file", response_model=None)
+def download_document(document_id: uuid.UUID, db: DB, user: CurrentUser) -> FileResponse | RawResponse:
     d = access.get_document(db, user, document_id)
+    if get_settings().storage_backend == "db":
+        from urllib.parse import quote
+
+        try:
+            data = doc_service.read_file(d.file_url)
+        except doc_service.UploadError:
+            raise not_found("File") from None
+        return RawResponse(
+            data, media_type=d.content_type,
+            headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(d.original_filename)}"},
+        )
     return FileResponse(
         doc_service.file_path(d.file_url), media_type=d.content_type, filename=d.original_filename,
         content_disposition_type="inline",
@@ -124,6 +139,9 @@ def reprocess(document_id: uuid.UUID, db: DB, user: CurrentUser, background: Bac
     d.processing_status = "pending"
     d.error_message = None
     db.commit()
+    if get_settings().ingest_inline:
+        doc_service.ingest(db, d)
+        return DocumentStatus(id=d.id, processing_status=d.processing_status, error_message=d.error_message)
     background.add_task(doc_service.process_document_job, d.id)
     return DocumentStatus(id=d.id, processing_status=d.processing_status, error_message=None)
 

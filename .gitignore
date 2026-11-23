@@ -9,3 +9,6 @@ backend/storage/
 node_modules/
 frontend/dist/
 *.log
+
+.vercel
+.env*

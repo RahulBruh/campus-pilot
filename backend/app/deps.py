@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -33,3 +33,12 @@ def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def ai_quota(request: Request, db: DB, user: CurrentUser) -> None:
+    from app.services.demo import check_ai_quota
+
+    check_ai_quota(db, user, request.url.path[-64:])
+
+
+AIQuota = Depends(ai_quota)

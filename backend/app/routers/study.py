@@ -5,7 +5,7 @@ from fastapi import APIRouter, Response, status
 from sqlalchemy import case, func, select
 
 from app.ai.llm_client import LLMError
-from app.deps import DB, CurrentUser
+from app.deps import DB, AIQuota, CurrentUser
 from app.errors import service_unavailable
 from app.models import Course, Flashcard, FlashcardDeck, Quiz, QuizQuestion
 from app.schemas.ai import (
@@ -168,7 +168,7 @@ def review_card(card_id: uuid.UUID, body: ReviewRequest, db: DB, user: CurrentUs
     return card
 
 
-@router.post("/flashcards/{card_id}/help", response_model=CardHelpResponse)
+@router.post("/flashcards/{card_id}/help", response_model=CardHelpResponse, dependencies=[AIQuota])
 def card_help(card_id: uuid.UUID, body: CardHelpRequest, db: DB, user: CurrentUser) -> CardHelpResponse:
     card = access.get_card(db, user, card_id)
     try:

@@ -12,7 +12,7 @@ from app.ai.chunking import chunk_pages, normalize_text
 from app.ai.embeddings import get_embedder
 from app.config import get_settings
 from app.database import SessionLocal
-from app.models import Document, DocumentChunk
+from app.models import Document, DocumentChunk, StoredFile
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +41,10 @@ def sniff_type(data: bytes, filename: str) -> str:
     return "text/markdown" if filename.lower().endswith(".md") else "text/plain"
 
 
+def _use_db() -> bool:
+    return get_settings().storage_backend == "db"
+
+
 def storage_root() -> Path:
     p = Path(get_settings().storage_dir)
     p.mkdir(parents=True, exist_ok=True)
@@ -49,7 +53,15 @@ def storage_root() -> Path:
 
 def save_file(data: bytes, content_type: str) -> str:
     key = f"{uuid.uuid4().hex}{ALLOWED[content_type]}"
-    (storage_root() / key).write_bytes(data)
+    if _use_db():
+        db = SessionLocal()
+        try:
+            db.add(StoredFile(key=key, data=data))
+            db.commit()
+        finally:
+            db.close()
+    else:
+        (storage_root() / key).write_bytes(data)
     return key
 
 
@@ -61,9 +73,30 @@ def file_path(key: str) -> Path:
     return p
 
 
+def read_file(key: str) -> bytes:
+    if _use_db():
+        db = SessionLocal()
+        try:
+            row = db.get(StoredFile, key)
+            if row is None:
+                raise UploadError("Stored file is missing.")
+            return row.data
+        finally:
+            db.close()
+    return file_path(key).read_bytes()
+
+
 def delete_file(key: str) -> None:
     try:
-        file_path(key).unlink(missing_ok=True)
+        if _use_db():
+            db = SessionLocal()
+            try:
+                db.execute(delete(StoredFile).where(StoredFile.key == key))
+                db.commit()
+            finally:
+                db.close()
+        else:
+            file_path(key).unlink(missing_ok=True)
     except (OSError, UploadError):
         log.warning("Could not delete stored file %s", key)
 
@@ -88,7 +121,7 @@ def ingest(db: Session, doc: Document) -> None:
     doc.error_message = None
     db.commit()
     try:
-        data = file_path(doc.file_url).read_bytes()
+        data = read_file(doc.file_url)
         pages = extract_pages(data, doc.content_type)
         text = normalize_text("\n\n".join(pages))
         if len(text) < 20:

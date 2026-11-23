@@ -32,6 +32,7 @@ class UserOut(ORMModel):
     id: uuid.UUID
     name: str
     email: str
+    is_demo: bool = False
     created_at: datetime
 
 
