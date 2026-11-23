@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -39,6 +40,15 @@ class Settings(BaseSettings):
     chunk_overlap_chars: int = 200
     retrieval_top_k: int = 6
     retrieval_min_score: float = 0.5
+
+    @field_validator("database_url", "test_database_url")
+    @classmethod
+    def _psycopg3(cls, v: str) -> str:
+        # Hosted Postgres (Neon, Heroku...) hands out postgres:// or postgresql:// URLs; use the psycopg 3 driver.
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
     @property
     def cors_origin_list(self) -> list[str]:
