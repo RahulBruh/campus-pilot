@@ -18,6 +18,7 @@ dependencies = [
     "pgvector>=0.3",
     "fastembed>=0.4",
     "anthropic>=0.60",
+    "openai>=1.99",
     "mcp>=1.2",
 ]
 

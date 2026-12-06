@@ -26,6 +26,10 @@ class Settings(BaseSettings):
 
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-opus-5-5"
+    openai_api_key: str | None = None
+    openai_model: str = "gpt-5-mini"
+    # "anthropic" or "openai"; empty picks whichever key is set, Anthropic first.
+    llm_provider: str = ""
 
     # Public demo: POST /auth/demo creates a seeded sandbox account. AI calls are capped.
     demo_enabled: bool = False

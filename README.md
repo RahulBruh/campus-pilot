@@ -5,14 +5,14 @@ document library with RAG chat (cited answers), AI syllabus import, AI quizzes, 
 An MCP server exposes the same data to AI assistants.
 
 **Stack:** FastAPI · SQLAlchemy 2 · Alembic · PostgreSQL + pgvector · local fastembed embeddings (bge-small, 384-d) ·
-Anthropic Claude · React 19 + TypeScript + Vite + Tailwind v4 + TanStack Query.
+Anthropic Claude or OpenAI · React 19 + TypeScript + Vite + Tailwind v4 + TanStack Query.
 
 ## Run locally
 
 Requirements: Docker Desktop, Node 20+.
 
 ```bash
-cp .env.example .env            # add ANTHROPIC_API_KEY to enable AI features
+cp .env.example .env            # add ANTHROPIC_API_KEY or OPENAI_API_KEY for AI features
 docker compose up -d            # Postgres (host port 5433) + API on :8000 (runs migrations on start)
 docker compose run --rm api python -m app.seed   # optional demo data
 
@@ -25,7 +25,7 @@ API docs: http://localhost:8000/docs
 > The backend runs in Docker on purpose. On this machine, Windows Application Control blocks the unsigned native
 > extensions that Python packages ship (SQLAlchemy, pydantic-core, onnxruntime), so a host virtualenv can't import them.
 
-Without `ANTHROPIC_API_KEY`, everything except chat, syllabus parsing, and quiz/flashcard generation works.
+Without an LLM key, everything except chat, syllabus parsing, and quiz/flashcard generation works.
 Uploads, indexing, and semantic search use the local embedding model and need no key.
 
 ## Hosted demo
@@ -57,7 +57,7 @@ backend/app/
   routers/     HTTP layer: auth, courses, assignments, grades, today, documents, ai, study
   services/    access (ownership-scoped lookups), planning, grades, documents (ingest), retrieval,
                rag, syllabus, study, srs
-  ai/          llm_client (Anthropic, swappable), embeddings, chunking, prompts
+  ai/          llm_client (Anthropic or OpenAI), embeddings, chunking, prompts
   mcp/server.py  read-only MCP tools
   seed.py
 backend/alembic/  migrations
@@ -79,8 +79,9 @@ frontend/src/  pages (Today, Planner, Courses, Course detail, Library, Study, De
   random names. A background task extracts → chunks (page-aware) → embeds → indexes into an HNSW cosine index.
   Failed documents are marked `failed` and are never searchable.
 - **Flashcards** use SM-2-style scheduling for Again/Hard/Good/Easy.
-- **LLM calls** default to `claude-opus-5-5` (set `ANTHROPIC_MODEL` to change it), with server-side refusal
-  fallbacks enabled.
+- **LLM calls** go to Claude (`claude-opus-5-5`, with server-side refusal fallbacks) or OpenAI (`gpt-5-mini`),
+  whichever key is set; `LLM_PROVIDER` picks one when both are. `ANTHROPIC_MODEL` / `OPENAI_MODEL` change the model.
+  OpenAI structured outputs use strict JSON schemas, checked against every generation schema in the tests.
 
 ## MCP server
 
